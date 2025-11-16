@@ -4,9 +4,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+
 import com.example.NguyenHuynhThuHien_java.dto.CategoryDto;
-import com.example.NguyenHuynhThuHien_java.mapper.CategoryMapper;
 import com.example.NguyenHuynhThuHien_java.entity.Category;
+import com.example.NguyenHuynhThuHien_java.mapper.CategoryMapper;
 import com.example.NguyenHuynhThuHien_java.repository.CategoryRepository;
 import com.example.NguyenHuynhThuHien_java.service.CategoryService;
 
@@ -46,6 +47,7 @@ public class CategoryServiceImpl implements CategoryService {
         Category category = repository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Category not found"));
         category.setName(dto.getName());
+        category.setDescription(dto.getDescription());
         repository.save(category);
         return CategoryMapper.toDto(category);
     }

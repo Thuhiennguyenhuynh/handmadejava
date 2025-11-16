@@ -41,6 +41,10 @@ import com.example.NguyenHuynhThuHien_java.service.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.http.HttpStatus;
+
+
 
 import java.util.List;
 
@@ -89,6 +93,18 @@ public class AuthController {
     @PreAuthorize("hasRole('ADMIN')")
     public UserDTO updateUser(@PathVariable Long id, @RequestBody UserDTO dto) {
         return userService.updateUser(id, dto);
+    }
+
+
+
+     @GetMapping("/me")
+    public ResponseEntity<UserDTO> getCurrentUser(Authentication authentication) {
+        if (authentication == null || authentication.getName() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        String username = authentication.getName();
+        UserDTO user = userService.getByUsername(username);
+        return ResponseEntity.ok(user);
     }
 }
 

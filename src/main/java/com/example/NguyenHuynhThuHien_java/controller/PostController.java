@@ -70,4 +70,6 @@ public class PostController {
         List<PostDto> latest = postService.getLatestPosts();
         return ResponseEntity.ok(latest);
     }
+
+    
 }

@@ -41,6 +41,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**").permitAll()//cho phép tất cả các API auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()//cho phép tất cả preflight request
                 .requestMatchers("/images/**").permitAll()//cho phép truy cập hình ảnh
+                 .requestMatchers("/api/auth/me").authenticated()// cần token hợp lệ
                 // .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**")
                 //     .hasAnyRole("USER", "ADMIN")
 
@@ -64,7 +65,12 @@ public class SecurityConfig {
                 .hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/products/**", "/api/categories/**")
                 .hasRole("ADMIN")
+                .requestMatchers("/api/cart/all").hasRole("ADMIN")
+
                 .requestMatchers("/api/users/**").hasRole("ADMIN")
+
+
+                
                 
                 .anyRequest().authenticated()
                 )

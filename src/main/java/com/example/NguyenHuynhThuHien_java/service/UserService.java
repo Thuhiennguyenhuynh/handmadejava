@@ -18,4 +18,6 @@ public interface UserService {
 
     UserDTO updateUser(Long id, UserDTO dto);
 
+    UserDTO getByUsername(String username);
+
 }

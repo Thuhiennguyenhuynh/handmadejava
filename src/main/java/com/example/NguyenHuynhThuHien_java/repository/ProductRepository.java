@@ -2,46 +2,28 @@ package com.example.NguyenHuynhThuHien_java.repository;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.example.NguyenHuynhThuHien_java.entity.Product;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
-    List<Product> findByNameContainingIgnoreCase(String keyword);
+    // Search products by name (without fetch join, avoid 500)
+    @Query("SELECT p FROM Product p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))")
+    List<Product> findByNameContainingIgnoreCase(@Param("keyword") String keyword);
 
     List<Product> findByCategoryId(Long categoryId);
 
-    // List<Product> findTop10ByOrderByCreatedDateDesc();
-
+    // latest products
     List<Product> findTop10ByOrderByCreatedAtDesc();
 
+    // paged by category
+    Page<Product> findByCategoryId(Long categoryId, Pageable pageable);
+
+    // related products - top 10 in same category excluding current
+    List<Product> findTop10ByCategoryIdAndIdNot(Long categoryId, Long id);
 }
-
-// package com.example.NguyenHuynhThuHien_java.repository;
-// //import thư viện
-// import java.util.ArrayList;
-// import java.util.List;
-// import com.example.NguyenHuynhThuHien_java.entity.Product;
-// // Repository: Quản lý dữ liệu sản phẩm
-// public class ProductRepository {
-//     // List lưu trữ sản phẩm
-//     private List<Product> products = new ArrayList<>();
-//     // Tạo phương thức Lấy toàn bộ danh sách sản phẩm
-//     public List<Product> getAllProducts() {
-//         return products;
-//     }
-//     // Tạo phương thức Lưu một sản phẩm mới vào danh sách
-//     public void addProduct(Product product) {
-//         products.add(product);
-//     }
-//     //Sửa sản phẩm 
-//     public void updateProduct(int id, Product product) {
-//         products.set(id, product);
-//     }
-//     //xóa sản phẩm
-//     public void deleteProduct(int id) {
-//         products.remove(id);
-//     }
-//     }
-

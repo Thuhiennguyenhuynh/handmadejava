@@ -1,11 +1,14 @@
 package com.example.NguyenHuynhThuHien_java.dto;
 
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -26,13 +29,19 @@ public class ProductDto {
     @Positive(message = "Giá sản phẩm phải lớn hơn 0")
     private Double price;
 
+    private Double discount; // Thêm discount
+
+    private Double finalPrice; // Giá sau khi giảm
+
     @NotBlank(message = "Số lượng không được để trống")
     @Pattern(regexp = "\\d+", message = "Số lượng phải là số nguyên")
     private String quantity;
 
     private Long categoryId;
+    private String categoryName; // Thêm tên danh mục
     private String imageUrl;
 }
+
 
 
 

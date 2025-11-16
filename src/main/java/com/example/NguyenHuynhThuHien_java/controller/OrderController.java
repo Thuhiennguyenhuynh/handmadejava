@@ -37,4 +37,21 @@ public class OrderController {
         OrderDto order = orderService.getOrderById(orderId);
         return ResponseEntity.ok(order);
     }
+
+
+
+    // Lấy tất cả đơn hàng (cho admin)
+@GetMapping("/all")
+public ResponseEntity<List<OrderDto>> getAllOrders() {
+    return ResponseEntity.ok(orderService.getAllOrders());
+}
+
+// Cập nhật trạng thái đơn hàng
+@PutMapping("/{orderId}/status")
+public ResponseEntity<OrderDto> updateOrderStatus(
+        @PathVariable Long orderId,
+        @RequestParam String status) {
+    return ResponseEntity.ok(orderService.updateOrderStatus(orderId, status));
+}
+
 }

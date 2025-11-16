@@ -4,10 +4,14 @@ import java.io.IOException;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
@@ -34,16 +38,15 @@ public class ProductServiceImpl implements ProductService {
         this.categoryRepository = categoryRepository;
     }
 
-    // Upload ảnh lên Cloudinary
     private String uploadToCloudinary(MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) return null;
-
-        var uploaded = cloudinary.uploader().upload(
-                file.getBytes(),
-                ObjectUtils.asMap("folder", "products")
-        );
-
+        var uploaded = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap("folder", "products"));
         return uploaded.get("secure_url").toString();
+    }
+
+    private Double calculateFinalPrice(Product p) {
+        if (p.getDiscount() == null || p.getDiscount() <= 0) return p.getPrice();
+        return p.getPrice() - p.getPrice() * p.getDiscount() / 100.0;
     }
 
     @Override
@@ -51,36 +54,38 @@ public class ProductServiceImpl implements ProductService {
         if (imageFile != null && !imageFile.isEmpty()) {
             productDto.setImageUrl(uploadToCloudinary(imageFile));
         }
-
         Product product = ProductMapper.toEntity(productDto, categoryRepository);
+        if (product.getDiscount() == null) product.setDiscount(0.0);
         Product saved = productRepository.save(product);
-        return ProductMapper.toDto(saved);
+        ProductDto dto = ProductMapper.toDto(saved);
+        dto.setFinalPrice(calculateFinalPrice(saved));
+        return dto;
     }
 
     @Override
     public ProductDto updateProduct(Long id, ProductDto productDto, MultipartFile imageFile) throws IOException {
         Product existing = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
-
         existing.setName(productDto.getName());
         existing.setDescription(productDto.getDescription());
         existing.setPrice(productDto.getPrice());
         existing.setQuantity(productDto.getQuantity());
+        existing.setDiscount(productDto.getDiscount() != null ? productDto.getDiscount() : 0.0);
 
         if (productDto.getCategoryId() != null) {
             existing.setCategory(categoryRepository.findById(productDto.getCategoryId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Category not found with id: " + productDto.getCategoryId()
-                    )));
-        } else {
-            existing.setCategory(null);
+                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + productDto.getCategoryId())));
         }
 
         if (imageFile != null && !imageFile.isEmpty()) {
             existing.setImageUrl(uploadToCloudinary(imageFile));
         }
 
-        return ProductMapper.toDto(productRepository.save(existing));
+        Product saved = productRepository.save(existing);
+        ProductDto dto = ProductMapper.toDto(saved);
+        dto.setFinalPrice(calculateFinalPrice(saved));
+        if (saved.getCategory() != null) dto.setCategoryName(saved.getCategory().getName());
+        return dto;
     }
 
     @Override
@@ -95,38 +100,92 @@ public class ProductServiceImpl implements ProductService {
     public ProductDto getProductById(Long id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
-        return ProductMapper.toDto(product);
+        ProductDto dto = ProductMapper.toDto(product);
+        dto.setFinalPrice(calculateFinalPrice(product));
+        if (product.getCategory() != null) dto.setCategoryName(product.getCategory().getName());
+        return dto;
     }
 
     @Override
     public List<ProductDto> getAllProducts() {
         return productRepository.findAll()
                 .stream()
-                .map(ProductMapper::toDto)
+                .map(p -> {
+                    ProductDto dto = ProductMapper.toDto(p);
+                    dto.setFinalPrice(calculateFinalPrice(p));
+                    if (p.getCategory() != null) dto.setCategoryName(p.getCategory().getName());
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
 
+    // @Override
+    // public List<ProductDto> searchByName(String keyword) {
+    //     return productRepository.findByNameContainingIgnoreCase(keyword)
+    //             .stream()
+    //             .map(p -> {
+    //                 ProductDto dto = ProductMapper.toDto(p);
+    //                 dto.setFinalPrice(calculateFinalPrice(p));
+                    
+    //                 if (p.getCategory() != null) dto.setCategoryName(p.getCategory().getName());
+    //                 return dto;
+    //             })
+    //             .collect(Collectors.toList());
+    // }
+
+
+
     @Override
-    public List<ProductDto> searchByName(String keyword) {
-        return productRepository.findByNameContainingIgnoreCase(keyword)
-                .stream()
-                .map(ProductMapper::toDto)
-                .collect(Collectors.toList());
+public List<ProductDto> searchByName(String keyword) {
+    if (keyword == null || keyword.isBlank()) {
+        return List.of(); // tránh gọi repository với null
     }
+    return productRepository.findByNameContainingIgnoreCase(keyword)
+            .stream()
+            .map(p -> {
+                ProductDto dto = ProductMapper.toDto(p);
+                dto.setFinalPrice(calculateFinalPrice(p));
+                if (p.getCategory() != null) dto.setCategoryName(p.getCategory().getName());
+                return dto;
+            })
+            .collect(Collectors.toList());
+}
+
 
     @Override
     public List<ProductDto> getProductsByCategory(Long categoryId) {
         return productRepository.findByCategoryId(categoryId)
                 .stream()
-                .map(ProductMapper::toDto)
-                .collect(Collectors.toList());
+                .map(p -> {
+                    ProductDto dto = ProductMapper.toDto(p);
+                    dto.setFinalPrice(calculateFinalPrice(p));
+                    if (p.getCategory() != null) dto.setCategoryName(p.getCategory().getName());
+                    return dto;
+                }).collect(Collectors.toList());
+    }
+
+    @Override
+    public Page<ProductDto> getProductsByCategoryPaged(Long categoryId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Product> pageResult = productRepository.findByCategoryId(categoryId, pageable);
+        return pageResult.map(p -> {
+            ProductDto dto = ProductMapper.toDto(p);
+            dto.setFinalPrice(calculateFinalPrice(p));
+            if (p.getCategory() != null) dto.setCategoryName(p.getCategory().getName());
+            return dto;
+        });
     }
 
     @Override
     public List<ProductDto> getLatestProducts() {
         return productRepository.findTop10ByOrderByCreatedAtDesc()
                 .stream()
-                .map(ProductMapper::toDto)
+                .map(p -> {
+                    ProductDto dto = ProductMapper.toDto(p);
+                    dto.setFinalPrice(calculateFinalPrice(p));
+                    if (p.getCategory() != null) dto.setCategoryName(p.getCategory().getName());
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
 
@@ -135,198 +194,29 @@ public class ProductServiceImpl implements ProductService {
         return productRepository.findAll()
                 .stream()
                 .filter(p -> p.getDiscount() != null && p.getDiscount() > 0)
-                .map(ProductMapper::toDto)
+                .map(p -> {
+                    ProductDto dto = ProductMapper.toDto(p);
+                    dto.setFinalPrice(calculateFinalPrice(p));
+                    if (p.getCategory() != null) dto.setCategoryName(p.getCategory().getName());
+                    return dto;
+                })
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ProductDto> getRelatedProducts(Long productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + productId));
+        Long catId = product.getCategory() != null ? product.getCategory().getId() : null;
+        if (catId == null) return List.of();
+        return productRepository.findTop10ByCategoryIdAndIdNot(catId, productId)
+                .stream()
+                .map(p -> {
+                    ProductDto dto = ProductMapper.toDto(p);
+                    dto.setFinalPrice(calculateFinalPrice(p));
+                    if (p.getCategory() != null) dto.setCategoryName(p.getCategory().getName());
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
 }
-
-
-
-
-
-
-// package com.example.NguyenHuynhThuHien_java.service.impl;
-
-// import java.nio.file.Files;
-// import java.nio.file.Paths;
-// import java.nio.file.StandardCopyOption;
-// import java.util.List;
-// import java.util.stream.Collectors;
-
-// import org.springframework.stereotype.Service;
-// import org.springframework.beans.factory.annotation.Value;
-// import org.springframework.transaction.annotation.Transactional;
-// import org.springframework.web.multipart.MultipartFile;
-
-// import com.example.NguyenHuynhThuHien_java.dto.ProductDto;
-// import com.example.NguyenHuynhThuHien_java.entity.Product;
-// import com.example.NguyenHuynhThuHien_java.exception.ResourceNotFoundException;
-// import com.example.NguyenHuynhThuHien_java.mapper.ProductMapper;
-// import com.example.NguyenHuynhThuHien_java.repository.CategoryRepository;
-// import com.example.NguyenHuynhThuHien_java.repository.ProductRepository;
-// import com.example.NguyenHuynhThuHien_java.service.ProductService;
-// import java.io.IOException;
-// import java.nio.file.Path;
-
-
-
-
-// @Service
-// @Transactional
-// public class ProductServiceImpl implements ProductService {
-
-//     private final ProductRepository productRepository;
-//     private final CategoryRepository categoryRepository;
-//     @Value("${uploads.path:uploads}")
-//     private String uploadDir;
-
-//     public ProductServiceImpl(ProductRepository productRepository, CategoryRepository categoryRepository) {
-//         this.productRepository = productRepository;
-//         this.categoryRepository = categoryRepository;
-//     }
-//     private String saveImage(MultipartFile file) throws IOException {
-//         if (file == null || file.isEmpty()) return null;
-//         Path dir = Paths.get(uploadDir).toAbsolutePath().normalize();
-//         if (!Files.exists(dir)) Files.createDirectories(dir);
-
-//         String original = file.getOriginalFilename() != null ? file.getOriginalFilename() : "file";
-//         String safeName = original.replaceAll("[^a-zA-Z0-9._-]", "_");
-//         String filename = System.currentTimeMillis() + "_" + safeName;
-//         Path path = dir.resolve(filename);
-//         Files.copy(file.getInputStream(), path, StandardCopyOption.REPLACE_EXISTING);
-//         return "/images/" + filename;
-//     }
-//     // @Override
-//     // public ProductDto addProduct(ProductDto productDto) {
-//     //     Product product = ProductMapper.toEntity(productDto);
-//     //     if (productDto.getCategoryId() != null) {
-//     //         product.setCategory(categoryRepository.findById(productDto.getCategoryId())
-//     //             .orElseThrow(() -> new ResourceNotFoundException(
-//     //                 "Category not found with id: " + productDto.getCategoryId()
-//     //             )));
-//     //     }
-//     //     return ProductMapper.toDto(productRepository.save(product));
-//     // }
-
-// // public ProductDto addProduct(ProductDto productDto) {
-// //     Product product = ProductMapper.toEntity(productDto, categoryRepository); // <--- sửa ở đây
-// //     Product saved = productRepository.save(product);
-// //     return ProductMapper.toDto(saved);
-// // }
-
-// //     @Override
-// //     public ProductDto updateProduct(Long id, ProductDto productDto) {
-// //         Product existing = productRepository.findById(id)
-// //             .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
-
-// //         existing.setName(productDto.getName());
-// //         existing.setDescription(productDto.getDescription());
-// //         existing.setPrice(productDto.getPrice());
-// //         existing.setQuantity(productDto.getQuantity());
-
-// //         if (productDto.getCategoryId() != null) {
-// //             existing.setCategory(categoryRepository.findById(productDto.getCategoryId())
-// //                 .orElseThrow(() -> new ResourceNotFoundException(
-// //                     "Category not found with id: " + productDto.getCategoryId()
-// //                 )));
-// //         } else {
-// //             existing.setCategory(null);
-// //         }
-
-// //         return ProductMapper.toDto(productRepository.save(existing));
-// //     }
-
-
-
-// @Override
-// public ProductDto addProduct(ProductDto productDto, MultipartFile imageFile) throws IOException {
-//     if (imageFile != null && !imageFile.isEmpty()) {
-//         productDto.setImageUrl(saveImage(imageFile));
-//     }
-//     Product product = ProductMapper.toEntity(productDto, categoryRepository);
-//     Product saved = productRepository.save(product);
-//     return ProductMapper.toDto(saved);
-// }
-
-// @Override
-// public ProductDto updateProduct(Long id, ProductDto productDto, MultipartFile imageFile) throws IOException {
-//     Product existing = productRepository.findById(id)
-//         .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
-
-//     existing.setName(productDto.getName());
-//     existing.setDescription(productDto.getDescription());
-//     existing.setPrice(productDto.getPrice());
-//     existing.setQuantity(productDto.getQuantity());
-
-//     if (productDto.getCategoryId() != null) {
-//         existing.setCategory(categoryRepository.findById(productDto.getCategoryId())
-//             .orElseThrow(() -> new ResourceNotFoundException(
-//                 "Category not found with id: " + productDto.getCategoryId()
-//             )));
-//     } else {
-//         existing.setCategory(null);
-//     }
-
-//     if (imageFile != null && !imageFile.isEmpty()) {
-//         existing.setImageUrl(saveImage(imageFile));
-//     }
-
-//     return ProductMapper.toDto(productRepository.save(existing));
-// }
-
-//     @Override
-//     public List<ProductDto> searchByName(String keyword) {
-//         return productRepository.findByNameContainingIgnoreCase(keyword)
-//                 .stream()
-//                 .map(ProductMapper::toDto)
-//                 .collect(Collectors.toList());
-//     }
-
-//     @Override
-//     public void deleteProduct(Long id) {
-//         if (!productRepository.existsById(id)) {
-//             throw new ResourceNotFoundException("Product not found with id: " + id);
-//         }
-//         productRepository.deleteById(id);
-//     }
-//     @Override
-//     public ProductDto getProductById(Long id) {
-//         Product product = productRepository.findById(id)
-//             .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
-//         return ProductMapper.toDto(product);
-//     }
-// @Override
-// public List<ProductDto> getAllProducts() {
-//     return productRepository.findAll()
-//             .stream()
-//             .map(p -> ProductMapper.toDto(p))
-//             .collect(Collectors.toList());
-// }
-
-// @Override
-// public List<ProductDto> getProductsByCategory(Long categoryId) {
-//     return productRepository.findByCategoryId(categoryId)
-//             .stream()
-//             .map(ProductMapper::toDto)
-//             .collect(Collectors.toList());
-// }
-
-// @Override
-// public List<ProductDto> getLatestProducts() {
-//     return productRepository.findTop10ByOrderByCreatedDateDesc()
-//             .stream()
-//             .map(ProductMapper::toDto)
-//             .collect(Collectors.toList());
-// }
-
-// @Override
-// public List<ProductDto> getDiscountProducts() {
-//     return productRepository.findAll()
-//             .stream()
-//             .filter(p -> p.getDiscount() != null && p.getDiscount() > 0) // giả sử có field discount
-//             .map(ProductMapper::toDto)
-//             .collect(Collectors.toList());
-// }
-
-
-// }

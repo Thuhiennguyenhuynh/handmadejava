@@ -134,6 +134,24 @@ public class UserServiceImpl implements UserService {
                 null
         );
     }
+
+    @Override
+public UserDTO getByUsername(String username) {
+    User user = userRepository.findByUsername(username)
+            .orElseThrow(() -> new RuntimeException("User not found"));
+
+    return new UserDTO(
+            user.getId(),
+            user.getUsername(),
+            user.getName(),
+            user.getRole(),
+            user.getEmail(),
+            user.getPhoneNumber(),
+            user.getAddress(),
+            null
+    );
+}
+
 }
 
 

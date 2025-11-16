@@ -8,4 +8,6 @@ public interface OrderService {
     OrderDto createOrder(Long userId);
     List<OrderDto> getOrdersByUser(Long userId);
     OrderDto getOrderById(Long orderId);
+    List<OrderDto> getAllOrders();
+    OrderDto updateOrderStatus(Long orderId, String status);
 }

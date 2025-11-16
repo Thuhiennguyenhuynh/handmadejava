@@ -18,6 +18,7 @@ import com.example.NguyenHuynhThuHien_java.repository.CartRepository;
 import com.example.NguyenHuynhThuHien_java.repository.OrderRepository;
 import com.example.NguyenHuynhThuHien_java.repository.UserRepository;
 import com.example.NguyenHuynhThuHien_java.service.OrderService;
+    
 
 import lombok.RequiredArgsConstructor;
 
@@ -89,4 +90,23 @@ public class OrderServiceImpl implements OrderService {
                 .orElseThrow(() -> new RuntimeException("Order not found with id: " + orderId));
         return OrderMapper.toDto(order);
     }
+
+
+    @Override
+public List<OrderDto> getAllOrders() {
+    return orderRepository.findAll()
+            .stream()
+            .map(OrderMapper::toDto)
+            .toList();
+}
+
+@Override
+public OrderDto updateOrderStatus(Long orderId, String status) {
+    Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new RuntimeException("Order not found"));
+    order.setStatus(status);
+    Order updated = orderRepository.save(order);
+    return OrderMapper.toDto(updated);
+}
+
 }

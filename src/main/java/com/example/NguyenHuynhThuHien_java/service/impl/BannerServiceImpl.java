@@ -4,10 +4,10 @@ import java.io.IOException;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
@@ -31,16 +31,15 @@ public class BannerServiceImpl implements BannerService {
         this.bannerRepository = bannerRepository;
     }
 
-    private String uploadToCloudinary(MultipartFile file) throws IOException {
-        if (file == null || file.isEmpty()) return null;
+private String uploadToCloudinary(MultipartFile file) throws IOException {
+    if (file == null || file.isEmpty()) return null;
+    var uploaded = cloudinary.uploader().upload(
+            file.getBytes(),
+            ObjectUtils.asMap("folder", "banners")
+    );
+    return uploaded.get("secure_url").toString();
+}
 
-        var uploaded = cloudinary.uploader().upload(
-                file.getBytes(),
-                ObjectUtils.asMap("folder", "banners")
-        );
-
-        return uploaded.get("secure_url").toString();
-    }
 
     @Override
     public BannerDto addBanner(BannerDto dto, MultipartFile imageFile) throws IOException {

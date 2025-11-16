@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.example.NguyenHuynhThuHien_java.dto.CartDto;
 import com.example.NguyenHuynhThuHien_java.service.CartService;
 
+
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -49,5 +50,13 @@ public class CartController {
     public ResponseEntity<Void> clearCart(@PathVariable Long userId) {
         cartService.clearCart(userId);
         return ResponseEntity.noContent().build();
+    }
+
+
+       // Lấy tất cả cart (dùng cho admin)
+    @GetMapping("/all")
+    public ResponseEntity<List<CartDto>> getAllCarts() {
+        List<CartDto> carts = cartService.getAllCarts();
+        return ResponseEntity.ok(carts);
     }
 }
